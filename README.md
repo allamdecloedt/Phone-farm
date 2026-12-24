@@ -6,12 +6,12 @@ Console USB locale, mosaïque vidéo et agent Mac configurable v2.14. L’agent 
 
 Installer les outils de ligne de commande Apple si nécessaire avec `xcode-select --install`. Installer [Homebrew](https://brew.sh/fr/) et ouvrir un nouveau Terminal. Utiliser un compte macOS standard avec accès à Homebrew. Installer Chrome pour la vidéo WebCodecs.
 
-Depuis un dépôt privé, donner au compte GitHub du deuxième Mac l’accès en lecture et authentifier Git. Remplacer l’URL par celle du dépôt publié si elle diffère.
+Si le dépôt est privé, donner au compte GitHub du deuxième Mac l’accès en lecture et authentifier Git.
 
 ```bash
 mkdir -p ~/Wayo
 cd ~/Wayo
-git clone https://github.com/Decloedt-Cloud/wayo-phone-farm.git
+git clone https://github.com/allamdecloedt/Phone-farm.git wayo-phone-farm
 cd wayo-phone-farm
 ```
 

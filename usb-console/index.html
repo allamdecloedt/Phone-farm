@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="token" content="__TOKEN__"><title>Wayo · Phone Farm</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><div class="bar">
+<a class="brand" href="#top" aria-label="Wayo Phone Farm"><svg viewBox="0 0 42 32" aria-hidden="true"><path d="M3 5 12 27 21 5 30 27 39 5" stroke="currentColor" stroke-width="6" fill="none" stroke-linejoin="round"/></svg>wayo<span>Phone Farm</span></a>
+<nav><a href="#tous">Tous les écrans</a><a href="#mosaique">Mosaïque</a><a href="#phones">Appareils</a><a href="#ports">Hubs USB</a></nav>
+<div class="actions"><span id="live">Connexion…</span><button class="icon" id="theme" aria-label="Changer de thème" title="Changer de thème" data-icon="sun"></button></div>
+</div></header>
+<main id="top">
+<div class="hero head"><div><div class="kicker">MAC MINI &nbsp; / &nbsp; CONSOLE USB</div><h1>Parc de téléphones</h1></div>
+<div class="actions"><button id="refresh" class="icon" data-icon="refresh" aria-label="Actualiser" title="Actualiser"></button><button class="primary" id="all"><i data-icon="grid"></i><span id="alltext">Ouvrir tous les écrans</span></button></div></div>
+<div id="numbers"></div><p id="alert" role="alert"></p>
+<div class="workspace" id="mosaique">
+<section id="wall" hidden><div class="head section"><h2>Écrans en direct <span id="count"></span></h2><div class="actions"><button id="fit">Vue globale</button><select id="scale" aria-label="Taille des écrans"><option value="normal">Standard</option><option value="small">Compact</option><option value="large">Grand</option></select><button id="closeAll">Tout fermer</button></div></div><div id="emptyWall" hidden>En attente de téléphones USB autorisés…</div><div id="tiles"></div></section>
+<div class="side">
+<section id="phones"><div class="head section"><h2>Appareils</h2><small id="updated"></small></div>
+<div class="tools"><label class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="Nom, modèle ou série" aria-label="Rechercher un téléphone"></label><select id="filter" aria-label="Filtrer par état"><option value="">Tous les états</option><option value="device">Autorisés</option><option value="unauthorized">À autoriser</option><option value="offline">Hors ligne</option><option value="absent">Débranchés</option></select></div>
+<div id="list"></div></section>
+<section id="ports"><div class="head section"><h2>Hubs USB</h2><small id="assigned"></small></div><div id="hubs"></div><p class="hint">Utilisez « Modifier » pour associer un téléphone à son port.</p></section>
+</div></div>
+<footer><i data-icon="lock"></i> Console locale · Images transmises par USB</footer></main>
+<template id="tile"><section class="tile"><div class="head"><div class="device-name"><strong class="model"></strong><code class="serial"></code></div><div class="actions"><span class="charge"></span><button class="expand icon" aria-label="Agrandir" title="Plein écran"></button><button class="done icon" title="Fermer" aria-label="Fermer cet écran"></button></div></div><div class="stage"><canvas class="display" aria-label="Écran Android"></canvas></div><div class="head bottom"><label><input class="control" type="checkbox"><span>Contrôler</span></label><small class="info">Chargement…</small></div></section></template>
+<dialog id="edit"><form id="settings"><h2>Modifier le téléphone</h2><code id="identity"></code><label>Nom du téléphone<input id="label" maxlength="40" placeholder="Ex. OPPO 01"></label><label>Emplacement<select id="slot"></select></label><div class="head"><button type="button" id="cancel">Annuler</button><button class="primary">Enregistrer</button></div><p id="error" role="alert"></p></form></dialog>
+<script type="module" src="/app.js"></script></body></html>

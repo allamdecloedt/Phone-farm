@@ -1,0 +1,17 @@
+{
+  "name": "wayo-phone-farm",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node usb-console/server.mjs",
+    "test": "node --test mac-agent/*.test.mjs usb-console/*.test.mjs",
+    "diagnostic": "node mac-agent/agent.mjs --check"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  }
+}

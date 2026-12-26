@@ -15,6 +15,7 @@ try{for(const d of JSON.parse(readFileSync(path)))labels.set(d.serial,d)}
 catch(e){if(e.code!=='ENOENT')throw e
 }
 const adb=async(...args)=>(await run(bin+'/bin/adb',args,{timeout:4500})).stdout
+const fault=e=>String(e?.stderr||e?.message||e).match(/[A-Za-z_$][\w$]*Exception/)?.[0]||'GESTE_REFUSE'
 export function devices(text){
  return text.split(/\r?\n/).filter(l=>/^[-\w.]+\s+(device|unauthorized|offline)\s+.*\busb:\S+/.test(l)).map(l=>{
  const [serial,state]=l.split(/\s+/)
@@ -59,8 +60,8 @@ async function action({serial,action,...data}){
    if(action==='swipe'){
      const {x2,y2,duration}=data
      if(![x2,y2,duration].every(Number.isInteger)||x2<0||y2<0||x2>=width||y2>=height||duration<100||duration>650||Math.hypot(x2-x,y2-y)<8)return 'Glissement invalide.'
-     await adb('-s',serial,'shell','input','swipe',...[x,y,x2,y2,duration].map(String))
-   }else await adb('-s',serial,'shell','input','tap',String(x),String(y))
+     try{await adb('-s',serial,'shell','input','swipe',...[x,y,x2,y2,duration].map(String))}catch(e){return fault(e)}
+   }else try{await adb('-s',serial,'shell','input','tap',String(x),String(y))}catch(e){return fault(e)}
    return
  }
  if(action==='save'&&(device||labels.has(serial)))return assign(serial,data)

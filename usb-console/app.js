@@ -245,10 +245,11 @@ async function gesture(data){
  if(tapping||!enabled())return
  const key=session
  tapping=true
+ let code=''
  try{
   const r=await fetch('/action',{method:'POST',headers,body:JSON.stringify({...data,serial:device})})
-  if(!r.ok)throw Error()
- }catch{if(session===key)$('info').textContent='Geste indisponible'}
+  if(!r.ok){code=(await r.json().catch(()=>({}))).error||r.status;throw Error()}
+ }catch{if(session===key)$('info').textContent='Geste indisponible'+(code?' · '+code:'')}
  finally{
   tapping=false
   if(session===key&&viewer.open){

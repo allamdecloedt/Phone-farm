@@ -11,7 +11,8 @@ const paths={
  close:'M6 6l12 12 M18 6 6 18',expand:'M9 4H4v5 M15 4h5v5 M4 15v5h5 M20 15v5h-5',
  sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19 M19 5l-1.5 1.5m-11 11L5 19',
  lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 15v2',
- moon:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11'
+ moon:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11',
+ clipboard:'M9 3h6v3H9z M7 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2'
 }
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
 for(const el of document.querySelectorAll('[data-icon]'))el.innerHTML=icon(el.dataset.icon)
@@ -28,6 +29,7 @@ const names={device:'Autorisé',offline:'Hors ligne',unauthorized:'À autoriser'
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const title=d=>d.name||[d.brand,d.model].filter(Boolean).join(' ')||d.serial
 const views=new Map()
+let activeDevice=null
 let overview=location.hash==='#tous'
 let follow=overview||location.hash==='#mosaique'
 function fitWall(){
@@ -139,6 +141,34 @@ document.addEventListener('click',e=>{
  if(!views.has(d.serial))addView(d)
  syncViews();render();views.get(d.serial).tile.scrollIntoView({block:'nearest'})
 })
+// Cmd+V dans la page : on route le texte du presse-papiers du Mac vers l'écran actif.
+const editable=t=>t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
+let pasteLock=0
+function routePaste(text){
+ if(!text)return
+ const now=performance.now()
+ if(now-pasteLock<500)return
+ const paste=views.get(activeDevice)?.paste
+ if(!paste)return
+ pasteLock=now
+ paste(text)
+}
+document.addEventListener('paste',e=>{
+ if(editable(e.target))return
+ e.preventDefault()
+ routePaste(e.clipboardData?.getData('text/plain'))
+})
+document.addEventListener('keydown',e=>{
+ if(!(e.metaKey||e.ctrlKey)||e.shiftKey||e.altKey||e.key.toLowerCase()!=='v'||editable(e.target))return
+ e.preventDefault()
+ navigator.clipboard?.readText().then(routePaste).catch(()=>{})
+})
+// Clavier du Mac : les touches tapées dans la page sont envoyées à l'écran actif.
+const KEYS={Enter:66,Backspace:67,Delete:112,Tab:61,Escape:111,ArrowUp:19,ArrowDown:20,ArrowLeft:21,ArrowRight:22}
+document.addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey||editable(e.target))return
+ if(views.get(activeDevice)?.type(e))e.preventDefault()
+})
 function addView(d){
 const tile=document.getElementById('tile').content.firstElementChild.cloneNode(true)
 document.getElementById('tiles').append(tile)
@@ -146,7 +176,7 @@ const $=name=>tile.querySelector('.'+name)
 const device=d.serial
 let session=0,tapping=false
 const viewer={open:true},img=$('display')
-let connection,streaming=false
+let connection,streaming=false,retry
 const ctx=img.getContext('2d',{alpha:false})
 function paint(source,w,h){
  const sw=source.displayWidth||source.width,sh=source.displayHeight||source.height
@@ -155,6 +185,7 @@ function paint(source,w,h){
  img.naturalWidth=w;img.naturalHeight=h;img.complete=true
 }
 async function startVideo(key){
+ clearTimeout(retry)
  connection=new AbortController()
  const current=connection
  let frames=0,since=performance.now()
@@ -171,11 +202,12 @@ async function startVideo(key){
     $('info').textContent=(fast?'Direct · ':'Direct USB · ')+Math.round(1000*frames/(t-since))+' i/s'
     since=t;frames=0
    }
-  },send=>{if(key===session)fast=send})
+  },send=>{if(key===session){fast=send;flush()}})
  }catch{}finally{
   clearTimeout(timer);current.abort()
   if(key===session&&viewer.open){
    resetGestures();fast=null;streaming=false;img.complete=false;showFrame(key)
+   retry=setTimeout(()=>{if(key===session&&viewer.open)startVideo(++session)},2000)
   }
  }
 }
@@ -203,7 +235,7 @@ function update(row){
  $('serial').textContent=row.serial+(position(row)?' · '+slot(position(row)):'')
 }
 function remove(){
- viewer.open=false;session++;resetGestures();clearTimeout(frameTimer);clearTimeout(delay)
+ viewer.open=false;session++;resetGestures();clearTimeout(frameTimer);clearTimeout(delay);clearTimeout(retry);clearTimeout(pasteWait);pending=null
  connection?.abort();window.removeEventListener('blur',resetGestures)
  views.delete(device);tile.remove()
 }
@@ -213,11 +245,51 @@ $('expand').onclick=async()=>{
  try{if(document.fullscreenElement)await document.exitFullscreen();else await tile.requestFullscreen()}
  catch{tile.classList.toggle('zoom')}
 }
+function paste(text){
+ if(!viewer.open)return
+ pending=text
+ if(!fast){startVideo(++session);$('info').textContent='Coller dès la reconnexion du canal…';return retryPaste()}
+ flush()
+}
+function flush(){
+ if(!pending||!fast)return
+ fast({kind:'paste',text:pending})
+ $('info').textContent='Texte collé · '+pending.length+' car.'
+ pending=null
+}
+function retryPaste(){
+ clearTimeout(pasteWait)
+ pasteWait=setTimeout(()=>{
+  if(!pending)return
+  if(fast)return flush()
+  if(!streaming)startVideo(++session)
+  $('info').textContent='Canal indisponible · rechargez la page (⌘R)'
+  retryPaste()
+ },5000)
+}
+function type(e){
+ if(!viewer.open)return false
+ if(e.key.length===1){if(fast&&!e.isComposing)fast({kind:'text',text:e.key});return true}
+ const code=KEYS[e.key]
+ if(code==null)return false
+ if(fast){fast({kind:'key',action:0,keycode:code});fast({kind:'key',action:1,keycode:code})}
+ return true
+}
+$('paste').innerHTML=icon('clipboard')
+$('paste').onclick=async()=>{
+ activeDevice=device
+ try{
+  const text=await navigator.clipboard.readText()
+  if(!text)return $('info').textContent='Presse-papiers vide'
+  paste(text)
+ }catch{$('info').textContent='Accès au presse-papiers refusé'}
+}
 $('done').onclick=()=>{follow=false;remove();if(overview&&!views.size){overview=false;history.replaceState(null,'','/')}syncViews();render()}
 update(d)
 const delay=setTimeout(()=>startVideo(++session),views.size*180)
-views.set(device,{tile,remove,update})
-let fast=null,drag=null,delta=0,wheelTimer,frameTimer,frameBusy=false,urgent=false
+views.set(device,{tile,remove,update,paste,type})
+activeDevice=device
+let fast=null,pending,pasteWait,drag=null,delta=0,wheelTimer,frameTimer,frameBusy=false,urgent=false
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n))
 function enabled(){
  return viewer.open&&$('control').checked&&img.naturalWidth&&img.complete&&!document.hidden
@@ -297,8 +369,10 @@ img.addEventListener('wheel',e=>{
  if(first&&!tapping)queueWheel()
 },{passive:false})
 img.onpointerdown=e=>{
+ activeDevice=device
  if(!enabled()||tapping||!e.isPrimary||e.button!==0||drag)return
  e.preventDefault();resetGestures()
+ document.activeElement?.blur?.()
  feedback(e)
  img.setPointerCapture(e.pointerId)
  drag={id:e.pointerId,start:point(e),x:e.clientX,y:e.clientY,time:performance.now(),moved:false,live:!!fast,last:e}

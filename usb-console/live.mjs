@@ -24,7 +24,16 @@ export async function live(serial,res){
   res.once('close',()=>{socket?.destroy();control?.destroy();proc.kill()})
   proc.once('error',()=>res.destroy())
   proc.once('exit',()=>{socket?.destroy();control?.destroy()})
-  await wait(1100)
+  // Attendre que le serveur écoute vraiment : sur les appareils lents (Nokia 3.4 / Android 12)
+  // le démarrage dépasse facilement 8 s, là où un Galaxy S attend ~1 s.
+  const deadline=Date.now()+30000
+  for(;;){
+   if(res.destroyed||proc.exitCode!==null)throw Error('server')
+   const unix=await adb('shell','cat','/proc/net/unix').catch(()=>'')
+   if(unix.includes('scrcpy_'+id))break
+   if(Date.now()>deadline)throw Error('server')
+   await wait(250)
+  }
   if(res.destroyed||proc.exitCode!==null)throw Error('server')
   socket=createConnection({host:'127.0.0.1',port:Number(port)})
   if(res.onPointer){

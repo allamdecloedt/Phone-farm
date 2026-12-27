@@ -30,7 +30,7 @@ test('glisser sans toucher, annuler et cliquer',async()=>{
  assert.deepEqual(actions.map(a=>a.action),['swipe','tap'])
  assert.equal(actions[0].y2,400);assert.equal(actions[0].y,1600)
 })
-import {pointerChannel,packet} from './pointer.mjs'
+import {pointerChannel,packet,clipboard,key,text} from './pointer.mjs'
 test('canal direct, mouvements avant relâchement et coordonnées vidéo',()=>{
  const packets=[]
  const {img,control,actions}=fixture(pointerChannel(b=>packets.push(b)))
@@ -53,4 +53,36 @@ test('canal direct, mouvements avant relâchement et coordonnées vidéo',()=>{
 test('rejet des gestes hors écran et inconnus',()=>{
  const base={x:1,y:1,w:10,h:10,kind:'down'}
  for(const bad of [{x:-1},{y:10},{kind:'shell'},{kind:'scroll',amount:NaN}])assert.equal(packet({...base,...bad}),undefined)
+})
+test('coller : paquet presse-papiers sur le canal direct',()=>{
+ const packets=[]
+ const channel=pointerChannel(b=>packets.push(b))
+ channel({kind:'paste',text:'Bonjour ✓'})
+ channel({kind:'paste',text:''})
+ assert.equal(packets.length,1)
+ const b=packets[0],utf8=Buffer.from('Bonjour ✓','utf8')
+ assert.equal(b[0],9);assert.equal(b[9],1)
+ assert.equal(b.readUInt32BE(10),utf8.length)
+ assert.equal(b.toString('utf8',14),'Bonjour ✓')
+ assert.ok(b.readBigUInt64BE(1)>0n)
+ assert.equal(clipboard('',true),undefined)
+ assert.equal(clipboard(42,true),undefined)
+ assert.equal(clipboard('x'.repeat(262131),true),undefined)
+})
+test('clavier : paquets keycode et texte sur le canal direct',()=>{
+ const packets=[]
+ const channel=pointerChannel(b=>packets.push(b))
+ channel({kind:'text',text:'hello'})
+ channel({kind:'key',action:0,keycode:66})
+ channel({kind:'key',action:1,keycode:66})
+ assert.equal(packets.length,3)
+ const t=packets[0]
+ assert.equal(t[0],1);assert.equal(t.readUInt32BE(1),5);assert.equal(t.toString('utf8',5),'hello')
+ const down=packets[1]
+ assert.equal(down[0],0);assert.equal(down[1],0);assert.equal(down.readUInt32BE(2),66)
+ assert.equal(packets[2][1],1)
+ assert.equal(key({action:2,keycode:66}),undefined)
+ assert.equal(key({action:0,keycode:-1}),undefined)
+ assert.equal(text(''),undefined)
+ assert.equal(text('x'.repeat(301)),undefined)
 })

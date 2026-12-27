@@ -16,9 +16,9 @@ catch(e){if(e.code!=='ENOENT')throw e
 }
 const adb=async(...args)=>(await run(bin+'/bin/adb',args,{timeout:4500})).stdout
 const fault=e=>String(e?.stderr||e?.message||e).match(/[A-Za-z_$][\w$]*Exception/)?.[0]||'GESTE_REFUSE'
-// Accept the local host and ngrok tunnels (public access), keeping requests same-origin otherwise.
-const ngrok=/(^|\.)ngrok(-free)?\.(app|io|dev):?\d*$/i
-const allowedHost=h=>h===host||ngrok.test(h||'')
+// Accept the local host and public tunnels (ngrok, Cloudflare), keeping requests same-origin otherwise.
+const tunnel=/(^|\.)(ngrok(-free)?\.(app|io|dev)|trycloudflare\.com):?\d*$/i
+const allowedHost=h=>h===host||tunnel.test(h||'')
 const sameOrigin=r=>r.headers.origin===`http://${host}`||r.headers.origin===`https://${r.headers.host}`||r.headers.origin===`http://${r.headers.host}`
 export function devices(text){
  return text.split(/\r?\n/).filter(l=>/^[-\w.]+\s+(device|unauthorized|offline)\s+.*\busb:\S+/.test(l)).map(l=>{
@@ -127,7 +127,7 @@ if(import.meta.main)server.listen(47870,'127.0.0.1',()=>console.log('http://'+ho
 
 // Un canal local distinct par écran laisse les connexions HTTP libres pour les gestes.
 import {WebSocketServer} from 'ws'
-const videoSockets=new WebSocketServer({noServer:true,maxPayload:1024,perMessageDeflate:false})
+const videoSockets=new WebSocketServer({noServer:true,maxPayload:262144,perMessageDeflate:false})
 server.on('upgrade',(req,socket,head)=>{
  if(!allowedHost(req.headers.host)||!sameOrigin(req)||req.url!=='/video')return socket.destroy()
  videoSockets.handleUpgrade(req,socket,head,ws=>{

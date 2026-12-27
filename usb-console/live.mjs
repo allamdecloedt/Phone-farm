@@ -23,6 +23,7 @@ export async function live(serial,res){
   proc=spawn(bin,['-s',serial,'shell','CLASSPATH='+jar,'app_process','/','com.genymobile.scrcpy.Server',version,'scid='+id,'log_level=info','audio=false','control='+!!res.onPointer,'tunnel_forward=true','send_device_meta=false','send_dummy_byte=false','send_stream_meta=true','send_frame_meta=true','max_size=1280','max_fps=30','video_bit_rate=3000000'],{stdio:'ignore'})
   res.once('close',()=>{socket?.destroy();control?.destroy();proc.kill()})
   proc.once('error',()=>res.destroy())
+  proc.once('exit',()=>{socket?.destroy();control?.destroy()})
   await wait(1100)
   if(res.destroyed||proc.exitCode!==null)throw Error('server')
   socket=createConnection({host:'127.0.0.1',port:Number(port)})
@@ -39,7 +40,7 @@ export async function live(serial,res){
     if(control.writable)control.write(b)
    }))
   }
-  socket.setTimeout(12000,()=>socket.destroy())
+  socket.setNoDelay(true)
   for await(const buf of socket){
    if(res.destroyed)break
    if(!res.headersSent)res.writeHead(200,{'Content-Type':'application/octet-stream','Cache-Control':'no-store'})

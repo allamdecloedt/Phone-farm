@@ -228,6 +228,17 @@ function direct(kind,e,amount){
  const y=clamp(Math.floor((e.clientY-r.top)*h/r.height),0,h-1)
  fast({kind,x,y,w,h,amount})
 }
+function feedback(e){
+ const stage=$('stage')
+ if(!stage?.getBoundingClientRect||typeof document.createElement!=='function')return
+ const r=stage.getBoundingClientRect()
+ const dot=document.createElement('span')
+ dot.className='touch'
+ dot.style.left=(e.clientX-r.left)+'px'
+ dot.style.top=(e.clientY-r.top)+'px'
+ dot.onanimationend=()=>dot.remove()
+ stage.append(dot)
+}
 function resetGestures(){
  if(drag?.live&&fast)direct('cancel',drag.last)
 
@@ -288,6 +299,7 @@ img.addEventListener('wheel',e=>{
 img.onpointerdown=e=>{
  if(!enabled()||tapping||!e.isPrimary||e.button!==0||drag)return
  e.preventDefault();resetGestures()
+ feedback(e)
  img.setPointerCapture(e.pointerId)
  drag={id:e.pointerId,start:point(e),x:e.clientX,y:e.clientY,time:performance.now(),moved:false,live:!!fast,last:e}
  if(fast)direct('down',e)

@@ -58,9 +58,11 @@ h2{font-size:20px}
 .model,.serial{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;display:block}
 .tile .actions{gap:1px}
 .charge{font-size:11px;color:var(--sub);margin-right:4px}
-.stage{background-color:#090b10;background-image:radial-gradient(#252933 .8px,transparent 1px);background-size:14px 14px;display:grid;place-items:center;grid-template:100%/100%;height:clamp(320px,37vw,610px);overflow:hidden}
+.stage{background-color:#090b10;background-image:radial-gradient(#252933 .8px,transparent 1px);background-size:14px 14px;display:grid;place-items:center;grid-template:100%/100%;position:relative;height:clamp(320px,37vw,610px);overflow:hidden}
 .small .stage{height:395px}.large .stage{height:min(75vh,790px)}
 .display{max-width:100%;max-height:100%;display:block;user-select:none;-webkit-user-drag:none}
+.touch{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid var(--accent);pointer-events:none;animation:touch .5s ease-out forwards}
+@keyframes touch{from{opacity:.95;transform:scale(.45)}to{opacity:0;transform:scale(1.3)}}
 .tile:has(:checked){border-color:var(--accent);box-shadow:0 0 0 2px var(--hot)}
 .tile:has(:checked) .display{touch-action:none;cursor:grab}
 .tile:has(:checked) .display:active{cursor:grabbing}

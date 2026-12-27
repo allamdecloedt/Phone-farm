@@ -20,7 +20,7 @@ export async function live(serial,res){
   await adb('push',prefix+'/share/scrcpy/scrcpy-server',jar)
   port=await adb('forward','tcp:0','localabstract:scrcpy_'+id)
   if(res.destroyed)return
-  proc=spawn(bin,['-s',serial,'shell','CLASSPATH='+jar,'app_process','/','com.genymobile.scrcpy.Server',version,'scid='+id,'audio=false','control='+!!res.onPointer,'clipboard_autosync=false','power_on=false','video_codec=h264','max_size=1280','max_fps=30','video_bit_rate=3000000','tunnel_forward=true','send_device_meta=false','send_codec_meta=false','send_dummy_byte=false','send_frame_meta=true','cleanup=false'],{stdio:'ignore'})
+  proc=spawn(bin,['-s',serial,'shell','CLASSPATH='+jar,'app_process','/','com.genymobile.scrcpy.Server',version,'scid='+id,'log_level=info','audio=false','control='+!!res.onPointer,'tunnel_forward=true','send_device_meta=false','send_dummy_byte=false','send_stream_meta=true','send_frame_meta=true','max_size=1280','max_fps=30','video_bit_rate=3000000'],{stdio:'ignore'})
   res.once('close',()=>{socket?.destroy();control?.destroy();proc.kill()})
   proc.once('error',()=>res.destroy())
   await wait(1100)

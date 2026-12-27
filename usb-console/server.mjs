@@ -16,6 +16,10 @@ catch(e){if(e.code!=='ENOENT')throw e
 }
 const adb=async(...args)=>(await run(bin+'/bin/adb',args,{timeout:4500})).stdout
 const fault=e=>String(e?.stderr||e?.message||e).match(/[A-Za-z_$][\w$]*Exception/)?.[0]||'GESTE_REFUSE'
+// Accept the local host and ngrok tunnels (public access), keeping requests same-origin otherwise.
+const ngrok=/(^|\.)ngrok(-free)?\.(app|io|dev):?\d*$/i
+const allowedHost=h=>h===host||ngrok.test(h||'')
+const sameOrigin=r=>r.headers.origin===`http://${host}`||r.headers.origin===`https://${r.headers.host}`||r.headers.origin===`http://${r.headers.host}`
 export function devices(text){
  return text.split(/\r?\n/).filter(l=>/^[-\w.]+\s+(device|unauthorized|offline)\s+.*\busb:\S+/.test(l)).map(l=>{
  const [serial,state]=l.split(/\s+/)
@@ -86,9 +90,9 @@ const files={'/video.js':'video.js','/':'index.html','/app.js':'app.js','/style.
 const server=createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
- res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' ws://127.0.0.1:47870; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+ res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' ws://127.0.0.1:47870 wss:; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
  const json=(status,data)=>res.writeHead(status,{'Content-Type':'application/json'}).end(JSON.stringify(data))
- if(req.headers.host!==host)return json(403,{})
+ if(!allowedHost(req.headers.host))return json(403,{})
  try{
  if(req.method==='GET'&&Object.hasOwn(files,req.url)){
  const mime=req.url==='/'?'text/html':req.url.endsWith('.js')?'text/javascript':'text/css'
@@ -111,7 +115,7 @@ const server=createServer(async(req,res)=>{
  inflight??=inventory().finally(()=>{inflight=null})
  return json(200,await inflight)
  }
- if(req.method==='POST'&&req.url==='/action'&&req.headers.origin==='http://'+host){
+ if(req.method==='POST'&&req.url==='/action'&&sameOrigin(req)){
  let body='';for await(const part of req){body+=part;if(body.length>2048)return json(413,{})}
  const error=await action(JSON.parse(body))
  return json(error?409:200,{error})
@@ -125,7 +129,7 @@ if(import.meta.main)server.listen(47870,'127.0.0.1',()=>console.log('http://'+ho
 import {WebSocketServer} from 'ws'
 const videoSockets=new WebSocketServer({noServer:true,maxPayload:1024,perMessageDeflate:false})
 server.on('upgrade',(req,socket,head)=>{
- if(req.headers.host!==host||req.headers.origin!=='http://'+host||req.url!=='/video')return socket.destroy()
+ if(!allowedHost(req.headers.host)||!sameOrigin(req)||req.url!=='/video')return socket.destroy()
  videoSockets.handleUpgrade(req,socket,head,ws=>{
   ws.on('error',()=>ws.terminate())
   const timeout=setTimeout(()=>ws.terminate(),5000)

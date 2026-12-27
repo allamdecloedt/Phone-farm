@@ -1,6 +1,6 @@
 export async function stream(device,headers,signal,draw,onPointer){
  if(!window.VideoDecoder)throw Error('codec')
- const ws=new WebSocket('ws://'+location.host+'/video')
+ const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/video')
  ws.binaryType='arraybuffer'
  signal.addEventListener('abort',()=>ws.close(),{once:true})
  let dims

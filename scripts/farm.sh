@@ -2,9 +2,15 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../mac-agent"
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-export WAYO_BREW_PREFIX="$(brew --prefix)"
-export PATH="$WAYO_BREW_PREFIX/opt/node@24/bin:$PATH"
+if command -v brew >/dev/null 2>&1; then
+  export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+  export WAYO_BREW_PREFIX="$(brew --prefix)"
+  export PATH="$WAYO_BREW_PREFIX/opt/node@24/bin:$PATH"
+else
+  # Homebrew absent (Intel Mac): utiliser l'installation locale.
+  export WAYO_BREW_PREFIX="${WAYO_BREW_PREFIX:-$HOME/wayo-prefix}"
+  export PATH="$HOME/local/node24/bin:$WAYO_BREW_PREFIX/bin:/usr/local/bin:$PATH"
+fi
 export WAYO_HOME="${WAYO_HOME:-$HOME/Library/Application Support/WayoPhoneFarm}"
 label=com.wayo.phonefarm.agent
 domain="gui/$(id -u)"

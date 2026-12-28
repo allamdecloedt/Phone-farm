@@ -11,12 +11,16 @@ export async function live(serial,res){
  const id='0'+randomBytes(4).toString('hex').slice(1)
  const jar='/data/local/tmp/wayo-preview-'+id+'.jar'
  const adb=async(...args)=>(await run(bin,['-s',serial,...args],{timeout:6000})).stdout.trim()
+ // Arrêter tout serveur scrcpy résiduel sur l'appareil : sinon ils s'empilent
+ // (un par ouverture de tuile) et saturent le CPU du téléphone.
+ const reap=()=>adb('shell','pkill','-f','com.genymobile.scrcpy.Server').catch(()=>'')
  let port,proc,socket,control
  try{
   const size=(await adb('shell','wm','size')).match(/\d+x\d+/g)?.at(-1)
   if(!size)throw Error('size')
   res.setHeader('X-Display',size)
   const version=(await run(prefix+'/bin/scrcpy',['--version'])).stdout.match(/^scrcpy ([\d.]+)/)[1]
+  await reap()
   await adb('push',prefix+'/share/scrcpy/scrcpy-server',jar)
   port=await adb('forward','tcp:0','localabstract:scrcpy_'+id)
   if(res.destroyed)return
@@ -61,6 +65,6 @@ export async function live(serial,res){
   socket?.destroy()
   proc?.kill()
   if(!res.destroyed){if(!res.headersSent)res.writeHead(503);res.end()}
-  await Promise.allSettled([port&&adb('forward','--remove','tcp:'+port),adb('shell','rm','-f',jar)])
+  await Promise.allSettled([reap(),port&&adb('forward','--remove','tcp:'+port),adb('shell','rm','-f',jar)])
  }
 }
